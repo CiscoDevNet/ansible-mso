@@ -37,6 +37,72 @@ Keep test-specific exceptions documented next to the affected target.
 
 ## Test setup
 
+### Integration-test inventory
+
+For a local integration-test environment, define the environment variables
+below. The hostnames and usernames are examples; replace them with values for
+your lab. The password prompts do not echo the values or place them in shell
+history.
+
+```bash
+export ND_HOST=ndo.example.net
+export ND_USERNAME=example_user
+export ND_LOGIN_DOMAIN=example
+export APIC_HOST=apic.example.net
+export APIC_USERNAME=example_user
+export APIC_SITE_ID=101
+
+read -rsp "ND HTTPAPI password: " ND_PASSWORD && export ND_PASSWORD && printf '\n'
+read -rsp "APIC password: " APIC_PASSWORD && export APIC_PASSWORD && printf '\n'
+```
+
+The unquoted heredoc expands the exported variables while
+writing the file; Ansible then reads their values from
+`tests/integration/inventory.networking`.
+
+```bash
+cat > tests/integration/inventory.networking <<EOF
+[mso]
+${ND_HOST}
+
+[mso:children]
+ndo
+
+[ndo]
+${ND_HOST}
+
+[all:vars]
+ansible_connection=ansible.netcommon.httpapi
+ansible_network_os=cisco.nd.nd
+ansible_user=${ND_USERNAME}
+ansible_httpapi_password="${ND_PASSWORD}"
+ansible_httpapi_validate_certs=False
+ansible_httpapi_use_ssl=True
+ansible_python_interpreter=/usr/local/bin/python3
+ansible_command_timeout=300
+ansible_connect_timeout=300
+mso_hostname=${ND_HOST}
+mso_username=${ND_USERNAME}
+mso_password="${ND_PASSWORD}"
+mso_validate_certs=false
+mso_use_ssl=true
+mso_use_proxy=false
+mso_output_level=debug
+mso_login_domain=${ND_LOGIN_DOMAIN}
+apic_hostname=${APIC_HOST}
+apic_username=${APIC_USERNAME}
+apic_password="${APIC_PASSWORD}"
+apic_site_id=${APIC_SITE_ID}
+EOF
+```
+
+The host listed under both groups is the directly reachable ND address; no
+`ansible_host` alias is needed. The HTTPAPI password and the collection's
+`mso_password` both use `ND_PASSWORD`. `ansible-test network-integration`
+uses `tests/integration/inventory.networking` by default.
+
+### Connection variables and fixtures
+
 Validate the connection variables and define shared connection data and test
 fixtures once at the top of the test. Use target-specific variables first,
 generic variables second, and a static default last. For example:
